@@ -1,6 +1,8 @@
-# Polish public-register importers
+# Polski TERYT, kody pocztowe i oddziały ZUS
 
-Run with Python 3.10+ from this directory. The office importers use the workbook readers in `requirements.txt`. The nationwide postcode import also requires `unzip` with Deflate64 and ZIP64 support (check `unzip -v`), and enough free space beside the output file for the staged download (about 564 MB at verification time) and a new database.
+To **nieoficjalny eksperyment**, a nie narzędzie do użytku produkcyjnego. Projekt nie jest powiązany z instytucjami publikującymi dane źródłowe. Wyniki nie stanowią podstawy do ustalenia właściwości urzędu lub oddziału. W razie wątpliwości skontaktuj się z odpowiednią instytucją.
+
+Polecenia uruchamiaj z tego katalogu przy użyciu Pythona 3.10 lub nowszego. Skrypty importujące dane urzędów i jednostek ZUS korzystają z bibliotek do odczytu arkuszy wymienionych w `requirements.txt`. Import kodów pocztowych dla całego kraju wymaga też programu `unzip` z obsługą Deflate64 i ZIP64 (sprawdź `unzip -v`) oraz wolnego miejsca w katalogu docelowym na pobierane archiwum (około 564 MB w czasie testów) i nową bazę danych.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -11,18 +13,18 @@ python import_postcodes.py
 python -m unittest discover -v
 ```
 
-| Script | Official source | Default output and tables |
+| Skrypt | Oficjalne źródło danych | Domyślny plik wynikowy i tabele |
 | --- | --- | --- |
-| `import_teryt.py` | [GUS eTERYT full files](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/pobieranie/pliki_pelne.aspx), current basic editions | `data/teryt.sqlite`: `terc`, `simc`, `ulic` |
-| `import_zus.py` | [ZUS office workbook](https://www.zus.pl/o-zus/kontakt/oddzialy-inspektoraty-biura-terenowe), from the institution’s own `zus.pl` domain, not `gov.pl` | `data/zus.sqlite`: `zus_offices` (primary address per office) |
-| `import_tax_offices.py` | [KAS contact workbook](https://www.gov.pl/web/kas/dane-teleadresowe-jednostek-kas), only `US` and `WUS` units | `data/tax_offices.sqlite`: `tax_offices` |
-| `import_postcodes.py` | [GUGiK PRG nationwide address points](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/) | `data/postcodes.sqlite`: `postcode_teryt(postcode, terc, simc, address_count)` |
+| `import_teryt.py` | [Pełne pliki eTERYT (GUS)](https://eteryt.stat.gov.pl/eTeryt/rejestr_teryt/udostepnianie_danych/baza_teryt/uzytkownicy_indywidualni/pobieranie/pliki_pelne.aspx), aktualne wersje podstawowe | `data/teryt.sqlite`: `terc`, `simc`, `ulic` |
+| `import_zus.py` | [Arkusz z wykazem jednostek ZUS](https://www.zus.pl/o-zus/kontakt/oddzialy-inspektoraty-biura-terenowe), publikowany w domenie `zus.pl`, nie `gov.pl` | `data/zus.sqlite`: `zus_offices` (główny adres każdej jednostki) |
+| `import_tax_offices.py` | [Arkusz z danymi teleadresowymi jednostek KAS](https://www.gov.pl/web/kas/dane-teleadresowe-jednostek-kas), tylko jednostki `US` i `WUS` | `data/tax_offices.sqlite`: `tax_offices` |
+| `import_postcodes.py` | [Ogólnopolskie punkty adresowe PRG (GUGiK)](https://www.geoportal.gov.pl/pl/dane/panstwowy-rejestr-granic-prg/) | `data/postcodes.sqlite`: `postcode_teryt(postcode, terc, simc, address_count)` |
 
-All import scripts accept `--output PATH` and `--force`. Run the same command again to check for changes. Direct downloads use conditional GET (ETag or Last-Modified when available), then compare SHA-256 if the server sends a body. The office scripts first discover the currently published attachment. GUS uses form submissions rather than conditional downloads: it fetches the three archives and compares the underlying CSV bytes before deciding whether to rebuild.
+Wszystkie skrypty importu obsługują opcje `--output PATH` i `--force`. Aby sprawdzić, czy dane się zmieniły, uruchom ponownie to samo polecenie. Przy bezpośrednim pobieraniu skrypty wysyłają warunkowe żądanie GET (z użyciem `ETag` lub `Last-Modified`, jeśli są dostępne), a jeśli serwer zwróci plik, porównują jego sumę SHA-256. Skrypty importujące dane urzędów i jednostek ZUS najpierw ustalają adres aktualnie opublikowanego załącznika. W przypadku GUS skrypt korzysta z formularza zamiast pobierania warunkowego: pobiera trzy archiwa i sprawdza, czy ich pliki CSV zmieniły się bajt po bajcie, zanim przebuduje bazę.
 
-Every output embeds the UTC `imported_at` and other run details in `import_metadata`, and requested and resolved URLs, HTTP validators where available, and SHA-256 digests in `import_sources`. An unchanged check keeps the existing database and timestamp; a failed refresh does not replace the previous successful snapshot. Schedule at most one writer per output path.
+Każda baza wynikowa zawiera czas importu `imported_at` w UTC i pozostałe informacje o przebiegu importu w tabeli `import_metadata`. Tabela `import_sources` zawiera adresy URL żądań i końcowe adresy URL, dostępne znaczniki HTTP oraz sumy SHA-256. Jeśli dane się nie zmieniły, baza i czas importu pozostają bez zmian. Nieudana aktualizacja nie zastępuje ostatniej poprawnie zapisanej bazy. Nie uruchamiaj równolegle kilku importów zapisujących do tego samego pliku.
 
-The postcode table records relationships **observed in PRG address points**, not official postal allocations or office jurisdictions. A postcode can match multiple TERC and SIMC codes. Records without a usable postcode or municipality code are excluded; an empty `simc` means no usable locality identifier was supplied. Codes are text, including leading zeroes.
+Tabela kodów pocztowych pokazuje powiązania **zaobserwowane w punktach adresowych PRG**. Nie jest oficjalnym wykazem przypisań kodów pocztowych ani obszarów właściwości urzędów. Jeden kod pocztowy może odpowiadać kilku kodom TERC i SIMC. Rekordy bez poprawnego kodu pocztowego lub kodu gminy są pomijane. Puste pole `simc` oznacza brak poprawnego identyfikatora miejscowości. Kody są zapisywane jako tekst, z zachowaniem zer wiodących.
 
 ```sql
 SELECT terc, simc, address_count
@@ -31,17 +33,21 @@ WHERE postcode = '00-001'
 ORDER BY address_count DESC;
 ```
 
-Live imports built all four databases. The nationwide postcode import produced 73,864 mappings for 20,549 postcodes. During a separate timed run, the official ZIP downloaded at about 0.36 MB/s (roughly 26 minutes for the 564 MB transfer at that rate); processing had not started after 10 minutes. An unchanged rerun after the successful import took 0.15 seconds and preserved the import timestamp.
+W trakcie testów udało się utworzyć wszystkie cztery bazy z oficjalnych danych. Ogólnopolski import dał 73 864 powiązania dla 20 549 kodów pocztowych. W osobnym pomiarze archiwum ZIP pobierało się z prędkością około 0,36 MB/s (około 26 minut dla 564 MB przy tej prędkości). Po 10 minutach przetwarzanie danych jeszcze się nie rozpoczęło. Ponowne uruchomienie po udanym imporcie, bez zmian u źródła, zajęło 0,15 s i nie zmieniło czasu importu.
 
-## Offline ZUS branch audit and lookup
+## Sprawdzanie przypisań do oddziałów ZUS bez połączenia z internetem
 
-Save the official ZUS workbook linked in the source table above. Use the same version as the ZUS snapshot: the audit checks its SHA-256 against `data/zus.sqlite`. The commands below use only local files and do not call the ZUS lookup service.
+Pobierz oficjalny arkusz ZUS z linku w tabeli powyżej. Użyj tej samej wersji, z której powstała baza ZUS: skrypt porównuje sumę SHA-256 arkusza z zapisem w `data/zus.sqlite`. Poniższe polecenia korzystają wyłącznie z plików lokalnych i nie odpytują wyszukiwarki ZUS.
 
 ```sh
-python audit_zus.py --workbook /path/to/official-zus-workbook.xls
+python audit_zus.py --workbook /sciezka/do/oficjalnego-arkusza-zus.xls
 python lookup_zus.py 16-400 --explain
 ```
 
-The audit writes `data/zus_audit.sqlite` with workbook row references, original territorial text, candidate codes, and mapping results. It matches published ZUS coverage names to TERYT identities and checks every observed PRG mapping for a postcode. It returns a branch only if all mappings support the same branch. It does not choose an inspectorate, vote by address count, or fall back to a live query.
+Skrypt zapisuje w `data/zus_audit.sqlite` numery wierszy arkusza, oryginalne opisy zasięgu terytorialnego, możliwe kody TERYT i wyniki dopasowania. Łączy nazwy z obszarów działania opublikowanych przez ZUS z identyfikatorami TERYT i sprawdza wszystkie powiązania danego kodu pocztowego zaobserwowane w PRG. Wskazuje oddział tylko wtedy, gdy wszystkie powiązania wskazują ten sam oddział. Nie wybiera inspektoratu, nie rozstrzyga na podstawie liczby adresów i nie wysyła zapytania do ZUS, gdy danych brakuje.
 
-This verifies consistency with the downloaded publications, not legal jurisdiction for every address. Duplicate names, incomplete mappings, and district rules that cannot be distinguished at the available granularity can prevent resolution. `--explain` lists the postcode's individual mappings and audit outcomes. Exit status `1` means unresolved or not observed; `2` means invalid input or an audit-file error.
+To sprawdzenie zgodności z pobranymi publikacjami, a nie formalne ustalenie właściwości dla każdego adresu. Powtarzające się nazwy, niepełne powiązania lub brak danych pozwalających odróżnić dzielnice mogą uniemożliwić wskazanie oddziału. Opcja `--explain` pokazuje poszczególne powiązania dla kodu pocztowego i wyniki ich sprawdzenia. Kod zakończenia `1` oznacza brak rozstrzygnięcia lub brak kodu w danych; `2` oznacza nieprawidłowe dane wejściowe lub błąd pliku audytu.
+
+## Licencja
+
+Kod w repozytorium jest udostępniony na [licencji MIT](LICENSE). Licencja nie obejmuje danych źródłowych. Warunki korzystania z tych danych podają ich wydawcy.
