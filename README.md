@@ -1,6 +1,6 @@
 # Polski TERYT, kody pocztowe i oddziały ZUS
 
-To **nieoficjalny eksperyment**, a nie narzędzie do użytku produkcyjnego. Projekt nie jest powiązany z instytucjami publikującymi dane źródłowe. Wyniki nie stanowią podstawy do ustalenia właściwości urzędu lub oddziału. W razie wątpliwości skontaktuj się z odpowiednią instytucją.
+Projekt pozwala sprawdzić, czy na podstawie kodu pocztowego można wskazać oddział ZUS. Skrypty pobierają dane TERYT, punkty adresowe PRG oraz wykazy jednostek ZUS i urzędów skarbowych do lokalnych baz SQLite. Po imporcie można bez połączenia z internetem zestawić dane adresowe z opublikowanym przez ZUS zasięgiem terytorialnym oddziałów i prześledzić wynik dopasowania.
 
 Polecenia uruchamiaj z tego katalogu przy użyciu Pythona 3.10 lub nowszego. Skrypty importujące dane urzędów i jednostek ZUS korzystają z bibliotek do odczytu arkuszy wymienionych w `requirements.txt`. Import kodów pocztowych dla całego kraju wymaga też programu `unzip` z obsługą Deflate64 i ZIP64 (sprawdź `unzip -v`) oraz wolnego miejsca w katalogu docelowym na pobierane archiwum (około 564 MB w czasie testów) i nową bazę danych.
 
@@ -24,7 +24,7 @@ Wszystkie skrypty importu obsługują opcje `--output PATH` i `--force`. Aby spr
 
 Każda baza wynikowa zawiera czas importu `imported_at` w UTC i pozostałe informacje o przebiegu importu w tabeli `import_metadata`. Tabela `import_sources` zawiera adresy URL żądań i końcowe adresy URL, dostępne znaczniki HTTP oraz sumy SHA-256. Jeśli dane się nie zmieniły, baza i czas importu pozostają bez zmian. Nieudana aktualizacja nie zastępuje ostatniej poprawnie zapisanej bazy. Nie uruchamiaj równolegle kilku importów zapisujących do tego samego pliku.
 
-Tabela kodów pocztowych pokazuje powiązania **zaobserwowane w punktach adresowych PRG**. Nie jest oficjalnym wykazem przypisań kodów pocztowych ani obszarów właściwości urzędów. Jeden kod pocztowy może odpowiadać kilku kodom TERC i SIMC. Rekordy bez poprawnego kodu pocztowego lub kodu gminy są pomijane. Puste pole `simc` oznacza brak poprawnego identyfikatora miejscowości. Kody są zapisywane jako tekst, z zachowaniem zer wiodących.
+Tabela kodów pocztowych pokazuje powiązania **zaobserwowane w punktach adresowych PRG**. Jeden kod pocztowy może odpowiadać kilku kodom TERC i SIMC. Rekordy bez poprawnego kodu pocztowego lub kodu gminy są pomijane. Puste pole `simc` oznacza brak poprawnego identyfikatora miejscowości. Kody są zapisywane jako tekst, z zachowaniem zer wiodących.
 
 ```sql
 SELECT terc, simc, address_count
@@ -46,7 +46,11 @@ python lookup_zus.py 16-400 --explain
 
 Skrypt zapisuje w `data/zus_audit.sqlite` numery wierszy arkusza, oryginalne opisy zasięgu terytorialnego, możliwe kody TERYT i wyniki dopasowania. Łączy nazwy z obszarów działania opublikowanych przez ZUS z identyfikatorami TERYT i sprawdza wszystkie powiązania danego kodu pocztowego zaobserwowane w PRG. Wskazuje oddział tylko wtedy, gdy wszystkie powiązania wskazują ten sam oddział. Nie wybiera inspektoratu, nie rozstrzyga na podstawie liczby adresów i nie wysyła zapytania do ZUS, gdy danych brakuje.
 
-To sprawdzenie zgodności z pobranymi publikacjami, a nie formalne ustalenie właściwości dla każdego adresu. Powtarzające się nazwy, niepełne powiązania lub brak danych pozwalających odróżnić dzielnice mogą uniemożliwić wskazanie oddziału. Opcja `--explain` pokazuje poszczególne powiązania dla kodu pocztowego i wyniki ich sprawdzenia. Kod zakończenia `1` oznacza brak rozstrzygnięcia lub brak kodu w danych; `2` oznacza nieprawidłowe dane wejściowe lub błąd pliku audytu.
+Opcja `--explain` pokazuje poszczególne powiązania dla kodu pocztowego i wyniki ich sprawdzenia. Kod zakończenia `1` oznacza brak rozstrzygnięcia lub brak kodu w danych; `2` oznacza nieprawidłowe dane wejściowe lub błąd pliku audytu.
+
+## Zastrzeżenia
+
+To nieoficjalny eksperyment, niepowiązany z instytucjami publikującymi dane i nieprzeznaczony do użytku produkcyjnego. Tabela kodów pocztowych nie jest oficjalnym wykazem ich przypisań. Wynik pokazuje zgodność z pobranymi publikacjami, a nie formalną właściwość urzędu lub oddziału dla danego adresu. Powtarzające się nazwy, niepełne powiązania lub brak danych pozwalających odróżnić dzielnice mogą uniemożliwić wskazanie oddziału. Właściwość urzędu lub oddziału potwierdź w odpowiedniej instytucji.
 
 ## Licencja
 
